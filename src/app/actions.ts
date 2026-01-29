@@ -1,35 +1,21 @@
 'use server';
 
 import type { Message } from '@/lib/types';
-
-// To simulate network latency
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-// A list of canned responses to make the mock AI feel a bit more interactive
-const cannedResponses = [
-  "That's an interesting point. Could you elaborate a bit more?",
-  "I understand. How does that affect your overall plan?",
-  "Let's explore that idea further. What are the potential upsides?",
-  "I'm not sure I have enough information to comment on that. Can you provide more context?",
-  "Fascinating. I'll need a moment to process this.",
-  "Okay, I've noted that down. What's the next step?",
-  "That seems like a reasonable approach. What should we consider next?",
-  "Could you explain that from a different perspective?",
-];
+import { generateResponse } from '@/ai/flows/generate-response';
 
 export async function getAiResponse(history: Message[]): Promise<string> {
-  await wait(1000);
-  const userMessage = history.length > 0 ? history[history.length - 1].content : '';
+  if (!process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
+    return "I'm not fully configured yet. Please set your Gemini API key in a `.env.local` file to enable my full capabilities.";
+  }
 
-  if (userMessage.toLowerCase().includes('hello') || userMessage.toLowerCase().includes('hi')) {
-    return "Hello there! How can I assist you today?";
+  try {
+    // The AI doesn't need the message IDs, so we'll map them out.
+    const historyForAi = history.map(({ id, ...rest }) => rest);
+    const { message } = await generateResponse({ history: historyForAi });
+    return message;
+  } catch (e: any) {
+    console.error(e);
+    // Provide a more user-friendly error message
+    return `I'm sorry, I encountered an error while trying to respond. Please check the server logs for details.`;
   }
-  
-  if (userMessage.toLowerCase().includes('morris')) {
-    return "Yes, that's my name. I'm here to help.";
-  }
-  
-  // Return a random canned response
-  const randomIndex = Math.floor(Math.random() * cannedResponses.length);
-  return cannedResponses[randomIndex];
 }
